@@ -1,0 +1,44 @@
+package app.cookidont.core
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** Cookidoo's shopping list as it arrives. Only the fields we use. */
+@Serializable
+data class RawList(
+    val recipes: List<RawRecipe> = emptyList(),
+    val customerRecipes: List<RawRecipe> = emptyList(),
+    val additionalItems: List<RawTyped> = emptyList(),
+)
+
+@Serializable
+data class RawRecipe(
+    val id: String = "",
+    val title: String = "",
+    @SerialName("recipeIngredientGroups") val rows: List<RawRow> = emptyList(),
+)
+
+@Serializable
+data class RawRow(
+    val id: String,
+    val ingredientNotation: String,
+    val isOwned: Boolean = false,
+    val quantity: RawQuantity? = null,
+    val unitNotation: String? = null,
+    @SerialName("unit_ref") val unitRef: String? = null,
+    @SerialName("ingredient_ref") val ingredientRef: String? = null,
+    @SerialName("shoppingCategory_ref") val categoryRef: String? = null,
+)
+
+@Serializable
+data class RawQuantity(val value: Double? = null, val from: Double? = null, val to: Double? = null)
+
+/** The part of a recipe page that names its ingredients. */
+@Serializable
+data class RawDetails(val ingredients: List<RawIngredient> = emptyList())
+
+@Serializable
+data class RawIngredient(val id: String, val defaultTitle: String? = null)
+
+@Serializable
+data class RawTyped(val id: String, val name: String, val isOwned: Boolean = false)
