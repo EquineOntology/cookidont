@@ -21,7 +21,8 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 The release build is signed with your local debug key (`~/.android/debug.keystore`). Android only accepts updates signed with the same key, so keep it.
 
-The app uses the Austrian site, `cookidoo.at`. For another country, change `site` in `app/build.gradle.kts`, and `LANGUAGE` and `market` in `data/Cookidoo.kt`. Only Austria has been tested.
+The app uses the Austrian site, `cookidoo.at`. For another country, change `site` in `app/build.gradle.kts`, and `LANGUAGE` and `market` in `data/Cookidoo.kt`.
+I live in Austria so only Austria has been tested, at least for now.
 
 ## Test without a real account
 
