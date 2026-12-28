@@ -1,11 +1,10 @@
 # Cookidon't
 
-Cookidoo cooks. Cookidon't shops: an Android app that turns your Cookidoo shopping list into one you can use in a supermarket.
+Alternative to the official Cookidoo grocery shopping feature, synced with your Cookidoo account. No more being annoyed at the app giving you the same ingredient as multiple items in the checklist.
 
-- **One line per ingredient.** Amounts from different recipes are added up, and "½ lemon" plus "zest of 1½ lemons" is one lemon.
+- **One line per ingredient.** Amounts from different recipes are added up, and "½ lemon" plus "zest of 1½ lemons" is one lemon. 
 - **Works offline.** Ticks made without a signal are queued and sent to Cookidoo later, even if the app is closed.
-- **Sorted by aisle,** with things you always have at home moved to the bottom.
-- **English, German or Italian.** Ingredients always use Cookidoo's standard English names.
+- **Sorted by aisle,** with things you always have at home moved to the bottom. 
 
 It signs in on Cookidoo's own page and talks to Cookidoo directly from the phone. There is no server in between, and the sign-in tokens stay on the device, encrypted.
 
@@ -32,17 +31,6 @@ A pretend Cookidoo runs on your computer. The debug app installs next to the rea
 python3 fake/server.py
 ./gradlew installDebug -Pfake
 ```
-
-## Where things are
-
-In `app/src/main/kotlin/app/cookidont`:
-
-- `core/`: turns Cookidoo's JSON into the list. Plain Kotlin, tested on a real list.
-- `core/Rules.kt`: staples, aisle order, and how amounts become whole items.
-- `core/Words.kt`: the app's text, units and aisles in each language.
-- `data/`: sign-in, encrypted tokens, sync and the offline queue.
-- `SendTicksWorker.kt`: sends queued ticks in the background.
-- `ui/`: the sign-in and list screens.
 
 ## Thanks
 
