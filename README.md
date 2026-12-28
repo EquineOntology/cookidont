@@ -47,3 +47,7 @@ In `app/src/main/kotlin/app/cookidont`:
 ## Thanks
 
 The endpoints and the sign-in flow were worked out by [cookidoo-api](https://github.com/miaucl/cookidoo-api).
+
+## Licence
+
+[MIT](LICENSE)
