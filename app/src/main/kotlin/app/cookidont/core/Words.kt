@@ -2,10 +2,26 @@ package app.cookidont.core
 
 import kotlinx.serialization.Serializable
 
-/** The language of the app itself. Ingredients always carry Cookidoo's standard English name. */
+/** The language of the app and of the ingredients. */
 @Serializable
 enum class Lang(val label: String, val words: Words) {
     EN("English", english), DE("Deutsch", german), IT("Italiano", italian)
+}
+
+/** Light or dark; AUTO follows the phone. */
+@Serializable
+enum class Theme { AUTO, LIGHT, DARK }
+
+/** Where you shop, which decides between Marillen and Aprikosen. Shown only in German, so named in German. */
+@Serializable
+enum class Country(val label: String) {
+    AT("Österreich"), DE("Deutschland"), CH("Schweiz");
+
+    companion object {
+        /** The first code that is one of ours; Austria otherwise, as the app uses the Austrian site. */
+        fun of(vararg codes: String?): Country =
+            codes.firstNotNullOfOrNull { code -> entries.find { it.name.equals(code, ignoreCase = true) } } ?: AT
+    }
 }
 
 /** What pieces of something are called: 1 head, 2 heads, but 3 cloves. */
@@ -27,7 +43,17 @@ class Words(
     val updated: (String) -> String,
     val finish: String,
     val other: String,
+    val byCategory: String,
+    val byRecipe: String,
+    /** The same two, short enough to share a line with the title. */
+    val aislesTab: String,
+    val recipesTab: String,
+    val basket: String,
+    /** Forms of one ingredient: raw and cooked prawns are two. */
+    val kinds: (Int) -> String,
     val typedByYou: String,
+    val add: String,
+    val addHint: String,
     val checkAtHome: String,
     val atHome: String,
     val leftOut: String,
@@ -38,7 +64,15 @@ class Words(
     val staple: String,
     val stapleHint: String,
     val details: String,
+    val edit: String,
+    val save: String,
+    val delete: String,
     val refresh: String,
+    val settings: String,
+    val theme: String,
+    val themes: Map<Theme, String>,
+    val language: String,
+    val country: String,
     val signOut: String,
     val signIn: String,
     val retry: String,
@@ -61,16 +95,22 @@ val english = Words(
     counted = mapOf("352" to Counted("head", "heads", "cloves")),
     decimal = '.', asNeeded = "as needed", zest = "zest",
     title = "Shopping", left = { "$it to get" }, allDone = "All done", updated = { "Updated at $it" },
-    finish = "Finish shopping", other = "Other", typedByYou = "Added by you", checkAtHome = "Check at home",
+    finish = "Finish shopping", other = "Other", byCategory = "By category", byRecipe = "By recipe",
+    aislesTab = "Aisles", recipesTab = "Recipes", basket = "In the basket",
+    kinds = { if (it == 1) "1 kind" else "$it kinds" },
+    typedByYou = "Added by you", add = "Add", addHint = "What else do you need?", checkAtHome = "Check at home",
     atHome = "already at home", leftOut = "left out", maybeFor = "maybe for", forAmount = { "for $it" },
     alsoTyped = "you also added", inRecipes = "In the recipes",
     staple = "I always have this", stapleHint = "Moves it to the bottom, under \"Check at home\"",
-    details = "Details", refresh = "Refresh", signOut = "Sign out of Cookidoo",
+    details = "Details", edit = "Edit or delete", save = "Save", delete = "Delete", refresh = "Refresh",
+    settings = "Settings", theme = "Theme", language = "Language", country = "Country",
+    themes = mapOf(Theme.AUTO to "Automatic", Theme.LIGHT to "Light", Theme.DARK to "Dark"),
+    signOut = "Sign out of Cookidoo",
     signIn = "Sign in with your Cookidoo account", retry = "Try again",
     pageFailed = "Cookidoo's page won't open. Check your connection.", signInFailed = "Sign-in failed. Try again.",
     signInExpired = "Please sign in again. Your list and ticks are still saved.",
     serverError = { "Cookidoo answered with an error ($it)" },
-    offline = "Offline: ticks will be sent later", changed = "Cookidoo has changed: the app needs an update",
+    offline = "Offline: changes will be sent later", changed = "Cookidoo has changed: the app needs an update",
 )
 
 val german = Words(
@@ -84,17 +124,23 @@ val german = Words(
     counted = mapOf("352" to Counted("Knolle", "Knollen", "Zehen")),
     decimal = ',', asNeeded = "nach Bedarf", zest = "Schale",
     title = "Einkauf", left = { "noch $it" }, allDone = "Alles da", updated = { "Aktualisiert um $it" },
-    finish = "Einkauf fertig", other = "Sonstiges", typedByYou = "Von dir ergänzt", checkAtHome = "Zu Hause prüfen",
+    finish = "Einkauf fertig", other = "Sonstiges", byCategory = "Nach Kategorie", byRecipe = "Nach Rezept",
+    aislesTab = "Regale", recipesTab = "Rezepte", basket = "Im Korb",
+    kinds = { if (it == 1) "1 Sorte" else "$it Sorten" },
+    typedByYou = "Von dir ergänzt", add = "Hinzufügen", addHint = "Was brauchst du noch?", checkAtHome = "Zu Hause prüfen",
     atHome = "schon zu Hause", leftOut = "weggelassen", maybeFor = "vielleicht für", forAmount = { "für $it" },
     alsoTyped = "auch ergänzt", inRecipes = "In den Rezepten",
     staple = "Habe ich immer zu Hause", stapleHint = "Verschiebt es nach unten zu „Zu Hause prüfen“",
-    details = "Details", refresh = "Aktualisieren", signOut = "Von Cookidoo abmelden",
+    details = "Details", edit = "Ändern oder löschen", save = "Speichern", delete = "Löschen", refresh = "Aktualisieren",
+    settings = "Einstellungen", theme = "Design", language = "Sprache", country = "Land",
+    themes = mapOf(Theme.AUTO to "Automatisch", Theme.LIGHT to "Hell", Theme.DARK to "Dunkel"),
+    signOut = "Von Cookidoo abmelden",
     signIn = "Melde dich mit deinem Cookidoo-Konto an", retry = "Nochmal versuchen",
     pageFailed = "Die Cookidoo-Seite lässt sich nicht öffnen. Prüfe die Verbindung.",
     signInFailed = "Anmeldung fehlgeschlagen. Versuche es nochmal.",
     signInExpired = "Bitte melde dich neu an. Liste und Häkchen bleiben gespeichert.",
     serverError = { "Cookidoo meldet einen Fehler ($it)" },
-    offline = "Offline: Häkchen werden später gesendet", changed = "Cookidoo hat sich geändert: App-Update nötig",
+    offline = "Offline: Änderungen werden später gesendet", changed = "Cookidoo hat sich geändert: App-Update nötig",
 )
 
 val italian = Words(
@@ -110,15 +156,21 @@ val italian = Words(
     counted = mapOf("352" to Counted("testa", "teste", "spicchi")),
     decimal = ',', asNeeded = "q.b.", zest = "scorza",
     title = "Spesa", left = { "$it da prendere" }, allDone = "Preso tutto", updated = { "Aggiornata alle $it" },
-    finish = "Spesa finita", other = "Altro", typedByYou = "Scritti da te", checkAtHome = "Controlla in casa",
+    finish = "Spesa finita", other = "Altro", byCategory = "Per categoria", byRecipe = "Per ricetta",
+    aislesTab = "Reparti", recipesTab = "Ricette", basket = "Nel carrello",
+    kinds = { if (it == 1) "1 tipo" else "$it tipi" },
+    typedByYou = "Scritti da te", add = "Aggiungi", addHint = "Cos'altro serve?", checkAtHome = "Controlla in casa",
     atHome = "già in casa", leftOut = "lasciati fuori", maybeFor = "forse per", forAmount = { "per $it" },
     alsoTyped = "hai scritto anche", inRecipes = "Nelle ricette",
     staple = "Ce l'ho sempre in casa", stapleHint = "Lo sposta in fondo, sotto \"Controlla in casa\"",
-    details = "Dettagli", refresh = "Aggiorna", signOut = "Esci da Cookidoo",
+    details = "Dettagli", edit = "Modifica o elimina", save = "Salva", delete = "Elimina", refresh = "Aggiorna",
+    settings = "Impostazioni", theme = "Tema", language = "Lingua", country = "Paese",
+    themes = mapOf(Theme.AUTO to "Automatico", Theme.LIGHT to "Chiaro", Theme.DARK to "Scuro"),
+    signOut = "Esci da Cookidoo",
     signIn = "Accedi con il tuo account Cookidoo", retry = "Riprova",
     pageFailed = "La pagina di Cookidoo non si apre. Controlla la connessione.",
     signInFailed = "Accesso non riuscito. Riprova.",
     signInExpired = "Entra di nuovo. La lista e le spunte restano salvate.",
     serverError = { "Cookidoo risponde con un errore ($it)" },
-    offline = "Senza rete: invio le spunte appena torna", changed = "Cookidoo è cambiato: l'app va aggiornata",
+    offline = "Senza rete: invio le modifiche appena torna", changed = "Cookidoo è cambiato: l'app va aggiornata",
 )

@@ -7,3 +7,5 @@ local.properties
 *.keystore
 __pycache__/
 .DS_Store
+WISHLIST.md
+API.md

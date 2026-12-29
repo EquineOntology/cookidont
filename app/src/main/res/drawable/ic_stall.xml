@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- An awning over a tick. -->
+    <path android:fillColor="#F5BD1F" android:pathData="M24,30h12v14a6,6 0,0 1,-12 0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M36,30h12v14a6,6 0,0 1,-12 0z" />
+    <path android:fillColor="#F5BD1F" android:pathData="M48,30h12v14a6,6 0,0 1,-12 0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M60,30h12v14a6,6 0,0 1,-12 0z" />
+    <path android:fillColor="#F5BD1F" android:pathData="M72,30h12v14a6,6 0,0 1,-12 0z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="7" android:strokeLineCap="round"
+        android:strokeLineJoin="round" android:pathData="M40,67l10,10l19,-20" />
+</vector>

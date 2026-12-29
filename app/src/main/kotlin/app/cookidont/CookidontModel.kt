@@ -1,9 +1,13 @@
 package app.cookidont
 
 import android.app.Application
+import android.app.UiModeManager
+import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.cookidont.core.Country
 import app.cookidont.core.Lang
+import app.cookidont.core.Theme
 import app.cookidont.core.Words
 import app.cookidont.data.*
 import kotlinx.coroutines.Job
@@ -61,17 +65,49 @@ class CookidontModel(app: Application) : AndroidViewModel(app) {
         signedIn.value = false
     }
 
+    fun add(name: String) {
+        if (shopping.add(name)) send()
+    }
+
+    fun rename(id: String, name: String) {
+        shopping.rename(id, name)
+        send()
+    }
+
+    fun remove(id: String) {
+        shopping.remove(id)
+        send()
+    }
+
     fun toggle(ids: List<String>) {
         shopping.toggle(ids)
+        send()
+    }
+
+    private fun send() {
         // The background job is the safety net: it outlives the app and waits for a
         // network. While the app is open, the quicker sync below usually wins.
         SendTicksWorker.schedule(getApplication())
-        sync(wait = 1_500) // a run of ticks becomes one request
+        sync(wait = 1_500) // a run of changes becomes one request
     }
 
     fun finishTrip() = shopping.finishTrip()
 
     fun setLang(lang: Lang) = shopping.setLang(lang)
+
+    fun setCountry(country: Country) = shopping.setCountry(country)
+
+    fun setTheme(theme: Theme) {
+        shopping.setTheme(theme)
+        // Android 12 and later remember it too, so the start-up screen and the sign-in page match.
+        if (Build.VERSION.SDK_INT >= 31) getApplication<Application>().getSystemService(UiModeManager::class.java).setApplicationNightMode(
+            when (theme) {
+                Theme.AUTO -> UiModeManager.MODE_NIGHT_AUTO
+                Theme.LIGHT -> UiModeManager.MODE_NIGHT_NO
+                Theme.DARK -> UiModeManager.MODE_NIGHT_YES
+            },
+        )
+    }
 
     fun setStaple(ref: String, staple: Boolean) = shopping.setStaple(ref, staple)
 

@@ -23,8 +23,6 @@ data class Rules(
     val staples: Set<String> = setOf("269", "23", "417", "306"),
     /** Units that are the same when shopping: cucchiaino raso is cucchiaino. */
     val unitAliases: Map<String, String> = mapOf("353" to "23"),
-    /** Where the standard name is not what you would write on a list ("garlic clove"). */
-    val names: Map<String, String> = mapOf("352" to "garlic", "55" to "egg", "14" to "milk"),
     /** Average weights, so only for things where one more or less is harmless. */
     val pieces: Map<String, Piece> = mapOf(
         "352" to Piece(mapOf("" to 10.0, "g" to 40.0)), // garlic

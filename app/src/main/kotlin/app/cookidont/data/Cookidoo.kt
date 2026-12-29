@@ -5,6 +5,7 @@ import android.util.Base64
 import app.cookidont.BuildConfig
 import app.cookidont.core.RawDetails
 import app.cookidont.core.RawList
+import app.cookidont.core.RawTyped
 import app.cookidont.core.number
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -74,7 +75,7 @@ class Cookidoo(private val store: TokenStore) {
 
     suspend fun readList(): RawList = json.decodeFromString(call("shopping/$LANGUAGE"))
 
-    /** Standard English names by ingredient number; the shopping list itself does not carry them. */
+    /** Standard English names by ingredient number, for ingredients the app does not know. */
     suspend fun readNames(recipe: String): Map<String, String> =
         json.decodeFromString<RawDetails>(call("recipes/recipe/$LANGUAGE/$recipe"))
             .ingredients.associate { number(it.id) to it.defaultTitle.orEmpty() }
@@ -87,13 +88,28 @@ class Cookidoo(private val store: TokenStore) {
         call("shopping/$LANGUAGE/additional-items/ownership/edit", json.encodeToString(mapOf("additionalItems" to ticks)))
     }
 
-    private suspend fun call(path: String, body: String? = null): String {
+    /** The new items, with the ids Cookidoo gave them. */
+    suspend fun add(names: List<String>): List<RawTyped> =
+        json.decodeFromString<Reply>(
+            call("shopping/$LANGUAGE/additional-items/add", json.encodeToString(mapOf("itemsValue" to names)), once = true)
+        ).data
+
+    suspend fun rename(names: Map<String, String>) {
+        val items = names.map { (id, name) -> mapOf("id" to id, "name" to name) }
+        call("shopping/$LANGUAGE/additional-items/edit", json.encodeToString(mapOf("additionalItems" to items)))
+    }
+
+    suspend fun remove(ids: Set<String>) {
+        call("shopping/$LANGUAGE/additional-items/remove", json.encodeToString(mapOf("additionalItemIDs" to ids)))
+    }
+
+    private suspend fun call(path: String, body: String? = null, once: Boolean = false): String {
         val access = accessToken()
         return try {
-            http("$SITE/$path", body, "application/json", access)
+            http("$SITE/$path", body, "application/json", access, once)
         } catch (e: HttpException) {
             if (e.status != 401) throw e
-            http("$SITE/$path", body, "application/json", accessToken(rejected = access))
+            http("$SITE/$path", body, "application/json", accessToken(rejected = access), once)
         }
     }
 
@@ -122,7 +138,8 @@ class Cookidoo(private val store: TokenStore) {
         return Tokens(reply.access, refresh, System.currentTimeMillis() + reply.seconds * 1000).also(store::save)
     }
 
-    private suspend fun http(url: String, body: String?, type: String, bearer: String? = null): String =
+    /** [once] stops Android from quietly repeating a request whose connection broke. */
+    private suspend fun http(url: String, body: String?, type: String, bearer: String? = null, once: Boolean = false): String =
         withContext(Dispatchers.IO) {
             val c = URL(url).openConnection() as HttpURLConnection
             try {
@@ -135,7 +152,9 @@ class Cookidoo(private val store: TokenStore) {
                     c.requestMethod = "POST"
                     c.doOutput = true
                     c.setRequestProperty("Content-Type", type)
-                    c.outputStream.use { it.write(body.encodeToByteArray()) }
+                    val bytes = body.encodeToByteArray()
+                    if (once) c.setFixedLengthStreamingMode(bytes.size)
+                    c.outputStream.use { it.write(bytes) }
                 }
                 if (c.responseCode !in 200..299) throw HttpException(c.responseCode)
                 c.inputStream.use { it.readBytes().decodeToString() }
@@ -143,6 +162,9 @@ class Cookidoo(private val store: TokenStore) {
                 c.disconnect()
             }
         }
+
+    @Serializable
+    private data class Reply(val data: List<RawTyped>)
 
     @Serializable
     private data class TokenReply(

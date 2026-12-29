@@ -3,8 +3,13 @@
 Alternative to the official Cookidoo grocery shopping feature, synced with your Cookidoo account. No more being annoyed at the app giving you the same ingredient as multiple items in the checklist.
 
 - **One line per ingredient.** Amounts from different recipes are added up, and "½ lemon" plus "zest of 1½ lemons" is one lemon. 
-- **Works offline.** Ticks made without a signal are queued and sent to Cookidoo later, even if the app is closed.
-- **Sorted by aisle,** with things you always have at home moved to the bottom. 
+- **By category or by recipe,** as in Cookidoo. By recipe, a tick only counts for that recipe.
+- **With Cookidoo's pictures** of recipes and ingredients, loaded from Cookidoo and kept on the phone for when you have no signal.
+- **Add your own items** with the + button; they appear in Cookidoo too. While you type, the app suggests Cookidoo's own ingredients, also offline. What it recognises goes to its aisle, or joins the line of a recipe that needs it. An amount can go in brackets: "Milk (2 l)". Press and hold an item to correct or delete it.
+- **Works offline.** Ticks, additions, corrections and deletions made without a signal are queued and sent to Cookidoo later, even if the app is closed.
+- **Sorted by aisle,** each with its own colour. What you tick moves to the basket at the bottom, the last thing first.
+- **Light and dark,** or whatever your phone does.
+- **In English, German or Italian,** ingredients included, whatever language the recipe is in. German follows your country: Marillen in Austria, Aprikosen in Germany.
 
 It signs in on Cookidoo's own page and talks to Cookidoo directly from the phone. There is no server in between, and the sign-in tokens stay on the device, encrypted.
 
@@ -24,6 +29,16 @@ The release build is signed with your local debug key (`~/.android/debug.keystor
 The app uses the Austrian site, `cookidoo.at`. For another country, change `site` in `app/build.gradle.kts`, and `LANGUAGE` and `market` in `data/Cookidoo.kt`.
 I live in Austria so only Austria has been tested, at least for now.
 
+## Ingredient names
+
+`app/src/main/resources/ingredients.tsv` holds what each ingredient is called and which aisle Cookidoo puts it in. English is Cookidoo's standard name; German and Italian are the wording its recipes use most, plus some translations from `tools/translated.tsv` where recipes had none. Austrian and Swiss names come from recipes published only there. An ingredient missing in your language shows its English name. `families.tsv`, written by hand, has the titles for ingredients that come in several kinds, such as raw and cooked prawns. To correct a name, edit the file, or `OVERRIDES` in `tools/vocabulary.py`, which writes it:
+
+```bash
+python3 tools/vocabulary.py some-cache-folder
+```
+
+Cookidoo keeps only the text of the items you add, so the app recognises them by name: one written exactly as in the table, in any of the languages, is that ingredient.
+
 ## Test without a real account
 
 A pretend Cookidoo runs on your computer. The debug app installs next to the real one and, with `-Pfake`, talks to it from the emulator:
@@ -39,4 +54,4 @@ The endpoints and the sign-in flow were worked out by [cookidoo-api](https://git
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). The fonts, Sofia Sans and Hanken Grotesk, are under the SIL Open Font License, see [licences](licences).

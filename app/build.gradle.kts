@@ -17,8 +17,9 @@ android {
         applicationId = "app.spesa"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        // One more for every build that goes on a phone: the settings show it as 0.2, 0.3 and so on.
+        versionCode = 4
+        versionName = "0.$versionCode"
     }
     buildFeatures {
         compose = true
@@ -26,7 +27,7 @@ android {
     }
     buildTypes {
         // A separate app next to the real one. With -Pfake it talks to fake/server.py
-        // on this Mac (10.0.2.2 from the emulator) instead of a real account.
+        // on your computer (10.0.2.2 from the emulator) instead of a real account.
         val fake = "http://10.0.2.2:8099".takeIf { providers.gradleProperty("fake").isPresent }
         fun ApplicationBuildType.servers(site: String, login: String) {
             buildConfigField("String", "SITE", "\"$site\"")
@@ -41,7 +42,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // Personal app, installed over USB. Updates need the same key: ~/.android/debug.keystore.
+            // Not in a store, so installed by hand. Updates need the same key: ~/.android/debug.keystore.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -54,5 +55,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("androidx.work:work-runtime:2.12.0")
+    implementation("io.coil-kt.coil3:coil-compose:3.7.0")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.7.0")
     testImplementation("junit:junit:4.13.2")
 }

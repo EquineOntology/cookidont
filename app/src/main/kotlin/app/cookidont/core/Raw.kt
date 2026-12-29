@@ -16,7 +16,12 @@ data class RawRecipe(
     val id: String = "",
     val title: String = "",
     @SerialName("recipeIngredientGroups") val rows: List<RawRow> = emptyList(),
+    @SerialName("descriptiveAssets") val pictures: List<RawPicture> = emptyList(),
 )
+
+/** An address with "{transformation}" where the size goes. */
+@Serializable
+data class RawPicture(val landscape: String? = null, val square: String? = null)
 
 @Serializable
 data class RawRow(
@@ -28,6 +33,8 @@ data class RawRow(
     @SerialName("unit_ref") val unitRef: String? = null,
     @SerialName("ingredient_ref") val ingredientRef: String? = null,
     @SerialName("shoppingCategory_ref") val categoryRef: String? = null,
+    /** An address like those in [RawPicture]. */
+    val icon: String? = null,
 )
 
 @Serializable
