@@ -61,7 +61,7 @@ data class ShoppingList(
 private val stopwords = setOf("di", "da", "a", "al", "e", "o", "per", "con", "in", "il", "la", "le", "g", "kg", "ml", "l")
 private val word = Regex("[a-zà-ÿ]+")
 internal val brackets = Regex("\\(.*?\\)")
-private val leadingDi = Regex("^(di |d['’])", RegexOption.IGNORE_CASE)
+internal val leadingDi = Regex("^(di |d['’])", RegexOption.IGNORE_CASE)
 
 /** "...Ingredient-rpf-269" is "269", "11-unit-rdpf3" is "11". */
 internal fun number(ref: String?): String = when {

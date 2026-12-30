@@ -31,13 +31,15 @@ I live in Austria so only Austria has been tested, at least for now.
 
 ## Ingredient names
 
-`app/src/main/resources/ingredients.tsv` holds what each ingredient is called and which aisle Cookidoo puts it in. English is Cookidoo's standard name; German and Italian are the wording its recipes use most, plus some translations from `tools/translated.tsv` where recipes had none. Austrian and Swiss names come from recipes published only there. An ingredient missing in your language shows its English name. `families.tsv`, written by hand, has the titles for ingredients that come in several kinds, such as raw and cooked prawns. To correct a name, edit the file, or `OVERRIDES` in `tools/vocabulary.py`, which writes it:
+`app/src/main/resources/ingredients.tsv` holds what each ingredient is called and which aisle Cookidoo puts it in. English is Cookidoo's standard name; German and Italian are the wording its recipes use most, plus some translations from `tools/translated.tsv` where recipes had none. Austrian and Swiss names come from recipes published only there. `families.tsv`, written by hand, has the titles for ingredients that come in several kinds, such as raw and cooked prawns. To correct a name, edit the file, or `OVERRIDES` in `tools/vocabulary.py`, which writes it:
 
 ```bash
 python3 tools/vocabulary.py some-cache-folder
 ```
 
 Cookidoo keeps only the text of the items you add, so the app recognises them by name: one written exactly as in the table, in any of the languages, is that ingredient.
+
+When a planned recipe has an ingredient that is missing from the table, or has no German or Italian name there, the app opens that recipe's page once and remembers the standard English name, the name in the recipe's language and the aisle. From then on it suggests and recognises that ingredient too. This stays on the phone and never replaces what the table says. Until there is a name in your language you see the English one, or the recipe's wording.
 
 ## Test without a real account
 

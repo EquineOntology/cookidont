@@ -18,7 +18,7 @@ android {
         minSdk = 29
         targetSdk = 36
         // One more for every build that goes on a phone: the settings show it as 0.2, 0.3 and so on.
-        versionCode = 4
+        versionCode = 5
         versionName = "0.$versionCode"
     }
     buildFeatures {

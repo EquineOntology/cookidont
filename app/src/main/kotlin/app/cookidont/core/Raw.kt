@@ -17,6 +17,8 @@ data class RawRecipe(
     val title: String = "",
     @SerialName("recipeIngredientGroups") val rows: List<RawRow> = emptyList(),
     @SerialName("descriptiveAssets") val pictures: List<RawPicture> = emptyList(),
+    /** "de" or "it", for example: what its ingredients are written in. */
+    val language: String = "",
 )
 
 /** An address with "{transformation}" where the size goes. */
@@ -42,10 +44,17 @@ data class RawQuantity(val value: Double? = null, val from: Double? = null, val 
 
 /** The part of a recipe page that names its ingredients. */
 @Serializable
-data class RawDetails(val ingredients: List<RawIngredient> = emptyList())
+data class RawDetails(val language: String = "", val ingredients: List<RawIngredient> = emptyList())
 
 @Serializable
-data class RawIngredient(val id: String, val defaultTitle: String? = null)
+data class RawIngredient(
+    val id: String,
+    /** In the recipe's language. */
+    val title: String? = null,
+    /** Cookidoo's standard English name. */
+    val defaultTitle: String? = null,
+    @SerialName("shoppingCategory_ref") val categoryRef: String? = null,
+)
 
 @Serializable
 data class RawTyped(val id: String, val name: String, val isOwned: Boolean = false)

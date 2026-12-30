@@ -34,18 +34,18 @@ data class Saved(
     /** Our ids to Cookidoo's: an item can arrive while you are still editing it. */
     @Transient val arrived: Map<String, String> = emptyMap(),
     val rules: Rules = Rules(),
-    /** English names of ingredients missing from [Vocabulary]; empty when Cookidoo has none. */
-    val names: Map<String, String> = emptyMap(),
+    /** What was missing from [Vocabulary], from the recipes you planned; empty when Cookidoo has nothing either. */
+    val learned: Columns = emptyMap(),
     val lang: Lang = Lang.EN,
     val theme: Theme = Theme.AUTO,
     /** Null until the phone has been asked where it is. */
     val country: Country? = null,
 ) {
-    private val learned get() = names.mapValues { Vocabulary.plain(it.value) }
-    private val vocabulary get() = Vocabulary.names(lang, country ?: Country.of())
+    /** Better an English name than none, for what the table does not know at all. */
+    private val names get() = learned["en"].orEmpty() + Vocabulary.names(lang, country ?: Country.of(), learned)
     /** Finds ingredients by name, for what you type and what you typed. */
-    val lookup get() = Vocabulary.lookup(lang, country ?: Country.of())
-    val list: ShoppingList? by lazy { raw?.withAdded(added)?.withEdits(renamed, removed)?.withTicks(pending.mapValues { it.value.owned })?.let { build(it, rules, basket, learned + vocabulary, lang.words, lookup) } }
+    val lookup by lazy { Vocabulary.lookup(lang, country ?: Country.of(), learned) }
+    val list: ShoppingList? by lazy { raw?.withAdded(added)?.withEdits(renamed, removed)?.withTicks(pending.mapValues { it.value.owned })?.let { build(it, rules, basket, names, lang.words, lookup) } }
 
     val families: Map<String, Family> by lazy { Vocabulary.families(lang, country ?: Country.of(), learned) }
 
@@ -88,15 +88,17 @@ internal fun Saved.remove(id: String): Saved {
     )
 }
 
+/** Older versions saved things we no longer do. */
+internal val savedJson = Json { ignoreUnknownKeys = true }
+
 class Shopping(private val context: Context, private val cookidoo: Cookidoo) {
     private val file = File(context.filesDir, "list.json")
-    private val json = Json { ignoreUnknownKeys = true }
     private val syncing = Mutex()
     private val _saved = MutableStateFlow(read().let { it.copy(country = it.country ?: here()) })
     val saved: StateFlow<Saved> = _saved
 
     private fun read(): Saved = try {
-        if (file.exists()) json.decodeFromString(file.readText()) else Saved()
+        if (file.exists()) savedJson.decodeFromString(file.readText()) else Saved()
     } catch (_: SerializationException) {
         Saved()
     }
@@ -109,7 +111,7 @@ class Shopping(private val context: Context, private val cookidoo: Cookidoo) {
     @Synchronized
     private fun change(edit: (Saved) -> Saved) {
         _saved.update(edit)
-        file.writeAtomically(json.encodeToString(_saved.value).encodeToByteArray())
+        file.writeAtomically(savedJson.encodeToString(_saved.value).encodeToByteArray())
     }
 
     /** Tick or untick everything behind one line of the list. */
@@ -146,7 +148,7 @@ class Shopping(private val context: Context, private val cookidoo: Cookidoo) {
     /** Shopping done: what is in the basket leaves the list. */
     fun finishTrip() = change { it.copy(basket = emptySet()) }
 
-    fun forget() = change { Saved(rules = it.rules, names = it.names, lang = it.lang, theme = it.theme, country = it.country) }
+    fun forget() = change { Saved(rules = it.rules, learned = it.learned, lang = it.lang, theme = it.theme, country = it.country) }
 
     /** Read first, so ticks for rows that no longer exist are dropped, then send. */
     @Throws(IOException::class, SignedOutException::class)
@@ -161,7 +163,7 @@ class Shopping(private val context: Context, private val cookidoo: Cookidoo) {
         val typedIds = _saved.value.raw?.typedIds.orEmpty()
         val typed = _saved.value.pending.values.filter { it.id in typedIds }
         if (typed.isNotEmpty()) { cookidoo.tickTyped(typed); sent(typed) }
-        learnNames(fresh)
+        learn(fresh)
     }
 
     private suspend fun sendEdits() {
@@ -190,23 +192,26 @@ class Shopping(private val context: Context, private val cookidoo: Cookidoo) {
         }
     }
 
-    /** One request per recipe with unknown ingredients. Last, and never a reason for a sync to fail. */
-    private suspend fun learnNames(list: RawList) {
-        val known = Vocabulary.names(Lang.EN, Country.of())
+    /** One request per recipe with ingredients we know too little about. Last, and never a reason for a sync to fail. */
+    private suspend fun learn(list: RawList) {
+        val before = _saved.value.learned
+        var learned = before
         for (recipe in list.recipes) {
-            val wanted = recipe.rows.map { number(it.ingredientRef) }.filter { it.isNotEmpty() && it !in known && it !in _saved.value.names }
-            if (wanted.isEmpty() || recipe.id.isEmpty()) continue
-            val found = try {
-                cookidoo.readNames(recipe.id)
+            val gaps = Vocabulary.gaps(recipe, learned)
+            if (gaps.isEmpty() || recipe.id.isEmpty()) continue
+            val page = try {
+                cookidoo.readDetails(recipe.id)
             } catch (_: HttpException) {
                 continue
             } catch (_: SerializationException) {
                 continue
             } catch (_: IOException) {
-                return
+                break
             }
-            change { s -> s.copy(names = s.names + wanted.associateWith { found[it].orEmpty() }) }
+            learned = learned + Vocabulary.learn(gaps, page).mapValues { (column, new) -> learned[column].orEmpty() + new }
         }
+        // All at once, as every change means going through all the names again.
+        if (learned != before) change { it.copy(learned = learned) }
     }
 
     /** Forget ticks that arrived, unless they changed again in the meantime. */

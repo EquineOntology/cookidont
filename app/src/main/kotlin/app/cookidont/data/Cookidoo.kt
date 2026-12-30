@@ -6,7 +6,6 @@ import app.cookidont.BuildConfig
 import app.cookidont.core.RawDetails
 import app.cookidont.core.RawList
 import app.cookidont.core.RawTyped
-import app.cookidont.core.number
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -75,10 +74,8 @@ class Cookidoo(private val store: TokenStore) {
 
     suspend fun readList(): RawList = json.decodeFromString(call("shopping/$LANGUAGE"))
 
-    /** Standard English names by ingredient number, for ingredients the app does not know. */
-    suspend fun readNames(recipe: String): Map<String, String> =
-        json.decodeFromString<RawDetails>(call("recipes/recipe/$LANGUAGE/$recipe"))
-            .ingredients.associate { number(it.id) to it.defaultTitle.orEmpty() }
+    /** What the ingredients of one recipe are called and which aisle they are in. */
+    suspend fun readDetails(recipe: String): RawDetails = json.decodeFromString(call("recipes/recipe/$LANGUAGE/$recipe"))
 
     suspend fun tickRows(ticks: List<Tick>) {
         call("shopping/$LANGUAGE/owned-ingredients/ownership/edit", json.encodeToString(mapOf("ingredients" to ticks)))

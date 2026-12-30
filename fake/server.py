@@ -2,7 +2,7 @@
 
     python3 fake/server.py    then build with: ./gradlew installDebug -Pfake
 
-GET /state shows what "Cookidoo" has ticked and every write it received.
+GET /state shows what "Cookidoo" has ticked, every write it received and which recipe pages were opened.
 Add an item with "lost" in its name and it is stored, but the reply never comes.
 """
 
@@ -49,6 +49,12 @@ TYPED = [
 ]
 
 
+LEARNED = {
+    "454": {"title": "di Vermouth extra dry", "en": "vermouth, extra dry", "aisle": "9"},
+    "135": {"title": "di brodo di pollame", "en": "poultry broth", "aisle": "16"},
+}
+
+
 def load_snapshot() -> dict:
     """The sample list from the tests, in Cookidoo's JSON shape."""
     recipes = [{"title": t, "recipeIngredientGroups": []} for t in TITLES]
@@ -77,6 +83,13 @@ def load_snapshot() -> dict:
             "id": f"prawn{ref}", "ingredient_ref": f"com.vorwerk.ingredients.Ingredient-rpf-{ref}", "ingredientNotation": name,
             "quantity": {"value": grams}, "icon": f"{PICTURES}/icons/ingredient_icons/{ref}",
         })
+    # Not in the app's table, or not in Italian there: the app learns these from the recipe's page.
+    for ref, name in LEARNED.items():
+        recipes[3]["recipeIngredientGroups"].append({
+            "id": f"learned{ref}", "ingredient_ref": f"com.vorwerk.ingredients.Ingredient-rpf-{ref}", "ingredientNotation": name["title"],
+            "quantity": {"value": 100}, "unit_ref": "11-unit-rdpf3", "unitNotation": "g", "isOwned": False,
+            "shoppingCategory_ref": f"ShoppingCategory-rpf-{name['aisle']}", "icon": f"{PICTURES}/icons/ingredient_icons/{ref}",
+        })
     typed = [{"id": f"typed{n}", "name": name, "isOwned": False} for n, name in enumerate(TYPED)]
     typed.append({"id": "typed-old", "name": "Banane", "isOwned": True})
     return {"recipes": recipes, "customerRecipes": [], "additionalItems": typed}
@@ -84,12 +97,11 @@ def load_snapshot() -> dict:
 
 LIST = load_snapshot()
 for n, recipe in enumerate(LIST["recipes"]):
-    recipe["id"] = f"r{n}"
-NAMES = dict(
-    line.split("\t")[:2]
-    for line in VOCABULARY.read_text("utf-8").splitlines()
-)
+    recipe |= {"id": f"r{n}", "language": "it"}
+HEADER, *LINES = (line.split("\t") for line in VOCABULARY.read_text("utf-8").splitlines())
+TABLE = {line[0]: dict(zip(HEADER, line)) for line in LINES}
 WRITES: list[dict] = []
+PAGES: list[str] = []
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -117,13 +129,20 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
         elif url.path == "/state":
-            self.reply({"writes": WRITES, "ticked": [i for i, r in self.rows().items() if r["isOwned"]]})
+            self.reply({"writes": WRITES, "pages": PAGES, "ticked": [i for i, r in self.rows().items() if r["isOwned"]]})
         elif url.path == "/shopping/de-AT":
             self.reply(LIST) if self.signed_in() else self.reply({}, 401)
         elif url.path.startswith("/recipes/recipe/de-AT/r"):
             rows = LIST["recipes"][int(url.path.rsplit("/r", 1)[1])]["recipeIngredientGroups"]
-            refs = {r["ingredient_ref"] for r in rows}
-            self.reply({"ingredients": [{"id": r, "defaultTitle": NAMES[r.rsplit("-", 1)[1]]} for r in sorted(refs)]})
+            found = []
+            for ref in sorted({r["ingredient_ref"] for r in rows}):
+                known = TABLE.get(ref.rsplit("-", 1)[1], {}) | LEARNED.get(ref.rsplit("-", 1)[1], {})
+                found.append({
+                    "id": ref, "title": known.get("title") or known["it"], "defaultTitle": known["en"],
+                    "shoppingCategory_ref": f"com.vorwerk.categories.ShoppingCategory-rpf-{known['aisle']}",
+                })
+            PAGES.append(url.path)
+            self.reply({"language": "it", "ingredients": found})
         else:
             self.reply({}, 404)
 

@@ -11,6 +11,7 @@ import app.cookidont.data.Tick
 import app.cookidont.data.received
 import app.cookidont.data.remove
 import app.cookidont.data.rename
+import app.cookidont.data.savedJson
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
@@ -279,7 +280,7 @@ class BuildTest {
     }
 
     @Test fun `a list saved by an older version still opens`() {
-        val old = Json.decodeFromString<Saved>("""{"basket":["x"],"pending":{"x":{"id":"x","isOwned":true,"ownedTimestamp":1}}}""")
+        val old = savedJson.decodeFromString<Saved>("""{"names":{"454":"vermouth, extra dry"},"basket":["x"],"pending":{"x":{"id":"x","isOwned":true,"ownedTimestamp":1}}}""")
         assertEquals(setOf("x") to emptyList<Added>(), old.basket to old.added)
     }
 
@@ -320,7 +321,9 @@ class BuildTest {
         val rows = listOf("1613", "900001", "900002").map { RawRow("row-$it", "x", quantity = RawQuantity(1.0), ingredientRef = "x-rpf-$it", categoryRef = "x-rpf-14") }
         val saved = Saved(
             raw = RawList(listOf(RawRecipe("r", "R", rows))), country = Country.AT,
-            names = mapOf("900001" to "Norway lobster, cooked", "900002" to "Norway lobster, raw, peeled"),
+            learned = Vocabulary.learn(mapOf("en" to setOf("900001", "900002")), RawDetails(ingredients = listOf(
+                RawIngredient("x-rpf-900001", defaultTitle = "Norway lobster, cooked"), RawIngredient("x-rpf-900002", defaultTitle = "Norway lobster, raw, peeled"),
+            ))),
         )
         for (lang in Lang.entries) saved.copy(lang = lang).run {
             val lines = list!!.stall(false, basket, rules, lang.words, families).blocks.flatMap { it.lines }
@@ -460,6 +463,49 @@ class BuildTest {
         val list = typed(names.getValue("306"), names.getValue("54"), names.getValue("46"), recipes = recipes)
         assertEquals(setOf("306", "54", "46"), list.bought().map { it.ref }.toSet())
         assertEquals("già in casa: 200 g", list.stall().blocks.flatMap { it.lines }.single { it.ref == "46" }.note!!.substringAfter(" · "))
+    }
+
+    // Not in the table. Poultry broth, 135, is there without an Italian name.
+    private val vermouth = RawIngredient("x.Ingredient-rpf-454", "di Vermouth extra dry", "vermouth, extra dry", "com.vorwerk.categories.ShoppingCategory-rpf-9")
+    private val broth = RawIngredient("x.Ingredient-rpf-135", "di brodo di pollame", "something else", "x-rpf-1")
+    private fun recipe(language: String, vararg refs: String) =
+        RawRecipe("r", "R", refs.map { RawRow("row $it", "di qualcosa $it", ingredientRef = "x-rpf-$it", categoryRef = "x-rpf-9") }, language = language)
+    private fun Columns.after(recipe: RawRecipe, vararg found: RawIngredient): Columns =
+        this + Vocabulary.learn(Vocabulary.gaps(recipe, this), RawDetails(recipe.language, found.toList())).mapValues { (column, new) -> this[column].orEmpty() + new }
+
+    @Test fun `an ingredient the table does not know is learned from a recipe`() {
+        val recipe = recipe("it", "454", "46")
+        val learned = emptyMap<String, Map<String, String>>().after(recipe, vermouth)
+        assertEquals(mapOf("en" to mapOf("454" to "vermouth, extra dry"), "aisle" to mapOf("454" to "9"), "it" to mapOf("454" to "Vermouth extra dry")), learned)
+        assertEquals("nothing left to ask", emptyMap<String, Set<String>>(), Vocabulary.gaps(recipe, learned))
+        assertEquals(emptyList<Suggestion>(), lookup().suggest("vermouth extra"))
+        val lookup = Vocabulary.lookup(Lang.IT, Country.AT, learned)
+        assertEquals(Suggestion("454", "Vermouth extra dry", "9"), lookup.suggest("vermouth extra").first())
+        assertEquals(Read("454", "50 ml"), lookup.read("vermouth extra dry (50 ml)"))
+        val saved = Saved(raw = RawList(additionalItems = listOf(RawTyped("a", "Vermouth extra dry"))), learned = learned, lang = Lang.IT)
+        assertEquals("in its aisle, with no recipe on the list", "9" to "Vermouth extra dry", saved.list!!.buy.single().run { category to items.single().name })
+        assertEquals("it survives closing the app", saved, Json.decodeFromString<Saved>(Json.encodeToString(saved)))
+    }
+
+    @Test fun `a recipe fills a gap in its own language and changes nothing else`() {
+        val learned = emptyMap<String, Map<String, String>>().after(recipe("it", "135", "46"), broth, vermouth)
+        assertEquals("the table has the rest", mapOf("it" to mapOf("135" to "brodo di pollame")), learned)
+        val names = Vocabulary.names(Lang.IT, Country.AT)
+        assertEquals(names + ("135" to "brodo di pollame"), Vocabulary.names(Lang.IT, Country.AT, learned))
+        assertEquals(Vocabulary.names(Lang.DE, Country.AT), Vocabulary.names(Lang.DE, Country.AT, learned))
+        assertEquals("a German recipe has no Italian name for it", emptyMap<String, Set<String>>(), Vocabulary.gaps(recipe("de", "135"), emptyMap()))
+        val german = emptyMap<String, Map<String, String>>().after(recipe("de", "454"), vermouth.copy(title = "Wermut, extra trocken"))
+        assertEquals("an Italian recipe adds its own name later", mapOf("it" to setOf("454")), Vocabulary.gaps(recipe("it", "454"), german))
+        assertEquals("a language the app does not speak", setOf("en", "aisle"), Vocabulary.gaps(recipe("fr", "454"), emptyMap()).keys)
+    }
+
+    @Test fun `what Cookidoo does not say is asked only once`() {
+        val recipe = recipe("it", "454", "999999", "")
+        val learned = emptyMap<String, Map<String, String>>().after(recipe, vermouth.copy(title = null, categoryRef = null))
+        assertEquals(emptyMap<String, Set<String>>(), Vocabulary.gaps(recipe, learned))
+        assertEquals("10", Vocabulary.lookup(Lang.IT, Country.AT, learned).aisle("454"))
+        val items = Saved(raw = RawList(listOf(recipe)), learned = learned, lang = Lang.IT).list!!.bought().associate { it.ref to it.fullName }
+        assertEquals("English before the recipe's wording, and that before nothing", "vermouth, extra dry" to "qualcosa 999999", items["454"] to items["999999"])
     }
 
     @Test fun `of two ingredients with the same name, the one a recipe needs`() {
